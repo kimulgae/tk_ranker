@@ -1,0 +1,1870 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>삼국지GO! 군단 관리 대시보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#070b14',
+              900: '#0d1424',
+              800: '#152036',
+              700: '#1e2d4a',
+            },
+            gold: {
+              300: '#fcd34d',
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #070b14;
+      color: #e2e8f0;
+      font-family: 'Inter', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    }
+    .gold-glow {
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.14);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter { animation: toastIn 0.2s ease-out forwards; }
+
+    @keyframes sheetUp {
+      from { opacity: 0; transform: translateY(100%); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .sheet-enter { animation: sheetUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    /* PC에서 모바일 앱 뷰 강제 미리보기 (body.force-mobile) */
+    body.force-mobile {
+      background-color: #02040a;
+    }
+    body.force-mobile #appShell {
+      max-width: 430px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background-color: #070b14;
+      border-left: 1px solid #1e293b;
+      border-right: 1px solid #1e293b;
+      box-shadow: 0 0 48px rgba(0, 0, 0, 0.85);
+      position: relative;
+    }
+    body.force-mobile .desktop-only { display: none !important; }
+    body.force-mobile .mobile-only { display: block !important; }
+    body.force-mobile .mobile-only-grid { display: grid !important; }
+    body.force-mobile .mobile-only-flex { display: flex !important; }
+    body.force-mobile #kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    body.force-mobile #memberCardList { grid-template-columns: 1fr !important; }
+    body.force-mobile #mainContainer { padding-bottom: 5.5rem !important; }
+    body.force-mobile #mobileBottomNav {
+      display: grid !important;
+      max-width: 430px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    body.force-mobile #toastContainer {
+      bottom: 5rem;
+      left: 50%;
+      right: auto;
+      transform: translateX(-50%);
+      width: calc(100% - 2rem);
+      max-width: 398px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-gold-500/30 selection:text-gold-300">
+
+  <div id="appShell" class="min-h-screen flex flex-col">
+    <!-- ==================== 상단 고정 헤더 ==================== -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-navy-950/92 backdrop-blur-md">
+      <div class="mx-auto max-w-7xl px-3.5 py-3 sm:px-6">
+        <div class="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+          <!-- 브랜드 & 군단명 -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-gold-400 to-amber-600 text-navy-950 font-extrabold text-sm shadow-md">
+                軍
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h1 id="headerGuildName" class="truncate text-sm sm:text-base font-extrabold text-white">천하통일 군단</h1>
+                  <span class="shrink-0 rounded-md bg-gold-500/15 px-1.5 py-0.5 text-[10px] font-bold text-gold-300 border border-gold-500/30">삼국지GO!</span>
+                </div>
+                <p id="headerRuleSummary" class="truncate text-[11px] text-slate-400">22:00 마감 · 경고 2회 강퇴 · 주간컷 2,466점</p>
+              </div>
+            </div>
+
+            <!-- 우측 유틸 버튼 (모바일 & PC 전환) -->
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btnToggleViewMode" type="button" class="rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1.5 text-[11px] font-bold text-indigo-300 hover:bg-indigo-500/25 transition">
+                📱 모바일 뷰
+              </button>
+              <button id="btnOpenSettings" type="button" class="rounded-xl border border-slate-700 bg-navy-800 p-2 text-slate-300 hover:border-gold-500/50 hover:text-gold-400 transition" title="군단 규칙 설정">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 22:00 마감 실시간 카운트다운 -->
+          <div class="flex items-center justify-between gap-2.5 rounded-xl border border-gold-500/30 bg-navy-900/90 px-3.5 py-2 gold-glow">
+            <div class="flex items-center gap-2">
+              <span id="countdownDot" class="h-2.5 w-2.5 rounded-full bg-gold-400 animate-pulse"></span>
+              <span id="countdownLabel" class="text-xs font-semibold text-slate-300">오늘 22:00 마감까지</span>
+            </div>
+            <span id="countdownTimer" class="font-mono text-sm font-extrabold tracking-wider text-gold-400">00:00:00</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== 메인 컨테이너 ==================== -->
+    <main id="mainContainer" class="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 pb-24 sm:px-6 md:pb-8 space-y-4">
+
+      <!-- 1. 4대 KPI 요약 카드 -->
+      <section id="kpiGrid" class="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+        <div class="rounded-2xl border border-slate-800 bg-navy-900/90 p-3.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>군단 인원</span>
+            <span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">정원 30</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="kpiTotal" class="text-2xl font-extrabold text-white">0</span>
+            <span class="text-xs text-slate-400">/ 30명</span>
+          </div>
+          <p id="kpiExemptInfo" class="mt-1 text-[11px] text-slate-500">휴가/예외 0명</p>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-navy-900/90 p-3.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>오늘 지원 완료</span>
+            <span id="kpiRateBadge" class="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">0%</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="kpiDone" class="text-2xl font-extrabold text-emerald-400">0</span>
+            <span id="kpiTarget" class="text-xs text-slate-400">/ 0명</span>
+          </div>
+          <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div id="kpiProgressBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-navy-900/90 p-3.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>경고 / 강퇴 대상</span>
+            <span class="rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">2회 강퇴</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpiWarn1" class="text-2xl font-extrabold text-amber-400">0</span>
+            <span class="text-xs text-slate-500">/</span>
+            <span id="kpiKickTarget" class="text-2xl font-extrabold text-rose-400">0</span>
+          </div>
+          <p class="mt-1 text-[11px] text-slate-500">경고 1회 · 강퇴 2회+</p>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-navy-900/90 p-3.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>일일 추방 잔여</span>
+            <span class="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">3일+ 면제</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="kpiKicksLeft" class="text-2xl font-extrabold text-white">3</span>
+            <span class="text-xs text-slate-400">/ 3명</span>
+          </div>
+          <p id="kpiInactive3" class="mt-1 text-[11px] text-sky-400/90">3일+ 미접 면제 0명</p>
+        </div>
+      </section>
+
+      <!-- 기여도 공식 참고 바 (PC 전용) -->
+      <section class="hidden md:flex desktop-only items-center justify-between gap-2 rounded-2xl border border-gold-500/20 bg-gradient-to-r from-navy-900 via-navy-800/80 to-navy-900 px-4 py-2.5 text-xs text-slate-300">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="font-bold text-gold-400">📊 기여도 상수</span>
+          <span>일반지원 <b class="text-white">60</b>(1회)</span>
+          <span>고급지원 <b class="text-white">300×5</b>(1,500)</span>
+          <span>토벌전 <b class="text-white">17×3</b>(51)</span>
+        </div>
+        <div class="shrink-0 font-mono text-gold-300 font-bold">
+          일일 풀숙제 1,611점 · 주간 만점 11,277점
+        </div>
+      </section>
+
+      <!-- 모바일 전용 상단 퀵 액션 2버튼 -->
+      <section class="grid grid-cols-2 gap-2.5 md:hidden mobile-only-grid">
+        <button id="btnMobileQuickOcr" type="button" class="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 py-3 px-3 text-xs font-bold text-white shadow-lg shadow-indigo-950/50 active:scale-[0.98] transition">
+          <span class="text-base">📸</span>
+          <span>스샷 AI 인식</span>
+        </button>
+        <button id="btnMobileQuickAllDone" type="button" class="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 px-3 text-xs font-bold text-white shadow-lg shadow-emerald-950/50 active:scale-[0.98] transition">
+          <span class="text-base">⚡</span>
+          <span>전원 완료 처리</span>
+        </button>
+      </section>
+
+      <!-- 2. PC 전용 빠른 운영 툴바 -->
+      <section class="hidden md:block desktop-only rounded-2xl border border-slate-800 bg-navy-900/90 p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnOpenOcr" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-md hover:brightness-110 transition">
+            📸 스샷 AI 자동 인식 (OCR)
+          </button>
+          <button id="btnMarkAllDone" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition">
+            ⚡ 전원 완료 처리
+          </button>
+          <button id="btnSnapshot" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition">
+            📌 오늘 마감 (스냅샷 저장)
+          </button>
+          <button id="btnBatchWarn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/25 transition">
+            ⚠️ 22시 미완료 일괄 경고 +1
+          </button>
+          <div class="ml-auto flex flex-wrap items-center gap-2">
+            <button id="btnBulkImport" type="button" class="inline-flex items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition">
+              📋 일괄 등록
+            </button>
+            <button id="btnAddMember" type="button" class="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-navy-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-gold-500/50 transition">
+              ＋ 군단원 추가
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-2.5">
+          <span class="text-[11px] font-bold text-slate-400 mr-1">카톡방 복붙:</span>
+          <button id="btnCopyRemind" type="button" class="rounded-xl bg-gold-500 px-3 py-1.5 text-xs font-bold text-navy-950 hover:bg-gold-400 transition">
+            🔔 9시 리마인드 @멘션
+          </button>
+          <button id="btnCopyWarning" type="button" class="rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25 transition">
+            🚨 22시 경고·강퇴 공지
+          </button>
+          <button id="btnCopyWeekly" type="button" class="rounded-xl border border-slate-700 bg-navy-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 transition">
+            🏆 주간 정산 리포트
+          </button>
+          <button id="btnWeeklyReset" type="button" class="ml-auto rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/25 transition">
+            🔄 주간 정산 & 초기화
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. PC 전용 탭 네비게이션 -->
+      <div class="hidden md:flex desktop-only items-center gap-2 border-b border-slate-800">
+        <button id="tabBtnMembers" type="button" class="border-b-2 border-gold-400 px-4 py-2.5 text-sm font-bold text-gold-400 transition">
+          👥 군단원 관리
+        </button>
+        <button id="tabBtnHistory" type="button" class="border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-slate-400 hover:text-slate-200 transition">
+          📅 주간 정산 기록
+        </button>
+      </div>
+
+      <!-- ==================== 탭 1: 군단원 관리 ==================== -->
+      <section id="panelMembers" class="space-y-3.5">
+        <!-- 필터 + 검색 + 정렬 -->
+        <div class="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+          <div id="filterPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 md:flex-wrap md:overflow-visible">
+            <!-- JS 렌더링 -->
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="searchInput" type="text" placeholder="닉네임·메모 검색..." class="w-full md:w-48 rounded-xl border border-slate-800 bg-navy-900 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-gold-500/60 focus:outline-none" />
+            <select id="sortSelect" class="rounded-xl border border-slate-800 bg-navy-900 px-2.5 py-2 text-xs text-slate-200 focus:border-gold-500/60 focus:outline-none">
+              <option value="status">미완료·경고순</option>
+              <option value="contribDesc">기여도 높은순</option>
+              <option value="contribAsc">기여도 낮은순</option>
+              <option value="deltaDesc">증가량(Δ)순</option>
+              <option value="inactiveDesc">미접속 긴순</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 빠른 미완료 토글 칩 바 (가로 스크롤) -->
+        <div class="rounded-2xl border border-slate-800/90 bg-navy-900/70 px-3.5 py-2.5 flex flex-col md:flex-row md:items-center gap-2">
+          <span class="text-[11px] font-bold text-amber-400 shrink-0">⚡ 빠른 미완료 토글 <span class="font-normal text-slate-500">(탭하여 즉시 전환)</span></span>
+          <div id="quickToggleChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 md:flex-wrap md:overflow-visible text-[11px]">
+            <!-- JS 렌더링 -->
+          </div>
+        </div>
+
+        <!-- PC 테이블 뷰 -->
+        <div class="hidden md:block desktop-only overflow-hidden rounded-2xl border border-slate-800 bg-navy-900/90">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-slate-800 bg-navy-800/70 text-[11px] font-semibold text-slate-400">
+                <tr>
+                  <th class="px-4 py-3">군단원</th>
+                  <th class="px-3 py-3 text-center">오늘 지원</th>
+                  <th class="px-3 py-3 text-right">주간 기여도 (Δ)</th>
+                  <th class="px-3 py-3 text-center">미접속</th>
+                  <th class="px-3 py-3 text-center">경고 상태</th>
+                  <th class="px-3 py-3">메모</th>
+                  <th class="px-4 py-3 text-right">관리</th>
+                </tr>
+              </thead>
+              <tbody id="memberTableBody" class="divide-y divide-slate-800/70">
+                <!-- JS 렌더링 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 모바일 카드 뷰 -->
+        <div id="memberCardList" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:hidden mobile-only-grid">
+          <!-- JS 렌더링 -->
+        </div>
+
+        <!-- 검색 결과 없음 -->
+        <div id="emptyMemberMsg" class="hidden rounded-2xl border border-dashed border-slate-800 bg-navy-900/50 py-10 text-center text-xs text-slate-500">
+          조건에 맞는 군단원이 없습니다.
+        </div>
+      </section>
+
+      <!-- ==================== 탭 2: 주간 정산 기록 ==================== -->
+      <section id="panelHistory" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-white">📅 주간 정산 아카이브</h2>
+            <p class="text-[11px] text-slate-400">주간 정산 & 초기화 시 이전 주차 TOP 3 및 평균 기여도가 자동 저장됩니다.</p>
+          </div>
+        </div>
+        <div id="historyList" class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <!-- JS 렌더링 -->
+        </div>
+        <div id="emptyHistoryMsg" class="hidden rounded-2xl border border-dashed border-slate-800 bg-navy-900/50 py-10 text-center text-xs text-slate-500">
+          아직 저장된 주간 정산 기록이 없습니다. [주간 정산 & 초기화]를 실행하면 기록이 보관됩니다.
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== 모바일 전용 하단 고정 앱 내비게이션 바 ==================== -->
+    <nav id="mobileBottomNav" class="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-slate-800 bg-navy-950/95 backdrop-blur-md px-1 py-1.5 md:hidden">
+      <button id="mNavMembers" type="button" class="relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-gold-400 transition">
+        <span class="text-lg leading-none">👥</span>
+        <span class="text-[10px] font-bold">군단원</span>
+        <span id="mNavUncompletedBadge" class="hidden absolute right-2 top-0.5 rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-extrabold text-white leading-none">0</span>
+      </button>
+      <button id="mNavOcr" type="button" class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-indigo-300 hover:text-indigo-200 transition">
+        <span class="text-lg leading-none">📸</span>
+        <span class="text-[10px] font-bold">스샷OCR</span>
+      </button>
+      <button id="mNavCopy" type="button" class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-slate-300 hover:text-gold-400 transition">
+        <span class="text-lg leading-none">🔔</span>
+        <span class="text-[10px] font-semibold">복사·공지</span>
+      </button>
+      <button id="mNavOps" type="button" class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-slate-300 hover:text-gold-400 transition">
+        <span class="text-lg leading-none">⚡</span>
+        <span class="text-[10px] font-semibold">운영·관리</span>
+      </button>
+      <button id="mNavHistory" type="button" class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-slate-400 hover:text-gold-400 transition">
+        <span class="text-lg leading-none">📅</span>
+        <span class="text-[10px] font-semibold">정산기록</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== 모달 1: 군단원 상세 수정 / 추가 ==================== -->
+  <div id="modalMember" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-700 bg-navy-900 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 id="modalMemberTitle" class="text-base font-bold text-white">군단원 상세 관리</h2>
+        <button type="button" data-close="modalMember" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">✕</button>
+      </div>
+
+      <form id="formMember" class="space-y-3.5 text-xs">
+        <input type="hidden" id="editMemberId" />
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2">
+            <label class="mb-1 block font-semibold text-slate-300">닉네임 *</label>
+            <input id="editName" type="text" required maxlength="20" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 text-white focus:border-gold-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block font-semibold text-slate-300">직책</label>
+            <select id="editRole" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-2.5 py-2 text-white focus:border-gold-500 focus:outline-none">
+              <option value="군단원">군단원</option>
+              <option value="부군단장">부군단장</option>
+              <option value="군단장">군단장</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 오늘 상세 지원 계산기 (클릭 시 주간 기여도 자동 가산) -->
+        <div class="rounded-xl border border-gold-500/25 bg-navy-950/80 p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-gold-300">⚡ 오늘 상세 지원 (자동 가산)</span>
+            <span id="calcTodayPoints" class="font-mono font-bold text-emerald-400">+0점</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">일반 (60점)</label>
+              <select id="editNormalSupport" class="w-full rounded-lg border border-slate-700 bg-navy-900 px-2 py-1.5 text-white">
+                <option value="0">0회 (0)</option>
+                <option value="1">1회 (+60)</option>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">고급 (300점)</label>
+              <select id="editAdvSupport" class="w-full rounded-lg border border-slate-700 bg-navy-900 px-2 py-1.5 text-white">
+                <option value="0">0회 (0)</option>
+                <option value="1">1회 (+300)</option>
+                <option value="2">2회 (+600)</option>
+                <option value="3">3회 (+900)</option>
+                <option value="4">4회 (+1,200)</option>
+                <option value="5">5회 (+1,500)</option>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">토벌전 (17점)</label>
+              <select id="editRaidCount" class="w-full rounded-lg border border-slate-700 bg-navy-900 px-2 py-1.5 text-white">
+                <option value="0">0회 (0)</option>
+                <option value="1">1회 (+17)</option>
+                <option value="2">2회 (+34)</option>
+                <option value="3">3회 (+51)</option>
+              </select>
+            </div>
+          </div>
+          <button id="btnApplyTodayCalc" type="button" class="w-full rounded-lg bg-emerald-600/25 border border-emerald-500/40 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-600/35 transition">
+            위 점수를 주간 기여도에 가산 + 오늘 완료 처리
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="mb-1 block font-semibold text-slate-300">주간 기여도</label>
+            <input id="editWeeklyContrib" type="number" min="0" max="99999" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 font-mono text-white focus:border-gold-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block font-semibold text-slate-300">미접속 일수 (일)</label>
+            <input id="editInactiveDays" type="number" min="0" max="99" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 font-mono text-white focus:border-gold-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="mb-1 block font-semibold text-slate-300">주간 경고 횟수</label>
+            <select id="editWarnings" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 text-white">
+              <option value="0">0회 (정상)</option>
+              <option value="1">1회 (경고)</option>
+              <option value="2">2회 (강퇴 대상)</option>
+            </select>
+          </div>
+          <div class="flex flex-col justify-end gap-2">
+            <label class="flex items-center gap-2 rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 cursor-pointer">
+              <input id="editSupportedToday" type="checkbox" class="h-4 w-4 accent-emerald-500" />
+              <span class="font-semibold text-emerald-300">오늘 지원 완료</span>
+            </label>
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between rounded-xl border border-slate-700 bg-navy-950 px-3 py-2.5 cursor-pointer">
+          <div>
+            <span class="font-semibold text-sky-300">휴가 / 야간근무 예외</span>
+            <p class="text-[10px] text-slate-400">체크 시 22시 일괄 경고 및 리마인드 멘션에서 제외</p>
+          </div>
+          <input id="editExempt" type="checkbox" class="h-4 w-4 accent-sky-500" />
+        </label>
+
+        <div>
+          <label class="mb-1 block font-semibold text-slate-300">메모</label>
+          <input id="editMemo" type="text" maxlength="60" placeholder="예: 야간근무, 여행 휴가 등" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 text-white placeholder-slate-500 focus:border-gold-500 focus:outline-none" />
+        </div>
+
+        <div class="flex items-center justify-between gap-2 border-t border-slate-800 pt-3">
+          <button id="btnKickMember" type="button" class="hidden rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 font-bold text-rose-300 hover:bg-rose-500/25 transition">
+            🚪 추방하기
+          </button>
+          <div class="ml-auto flex items-center gap-2">
+            <button type="button" data-close="modalMember" class="rounded-xl border border-slate-700 px-3.5 py-2 font-semibold text-slate-300 hover:bg-slate-800">취소</button>
+            <button type="submit" class="rounded-xl bg-gold-500 px-4 py-2 font-bold text-navy-950 hover:bg-gold-400">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2: 스샷 AI OCR 다중 인식 ==================== -->
+  <div id="modalOcr" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm">
+    <div class="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-700 bg-navy-900 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div>
+          <h2 class="text-base font-bold text-white">📸 인게임 스샷 AI 자동 인식 (OCR)</h2>
+          <p class="text-[11px] text-slate-400">군단원 목록 스샷 여러 장을 올리면 닉네임·주간 기여도·미접속일을 추출해 어제 대비 증가량(Δ)을 자동 판정합니다.</p>
+        </div>
+        <button type="button" data-close="modalOcr" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <!-- 업로드 드롭존 -->
+        <div id="ocrDropZone" class="rounded-2xl border-2 border-dashed border-indigo-500/40 bg-navy-950/70 p-5 text-center transition hover:border-indigo-400 cursor-pointer">
+          <input id="ocrFileInput" type="file" accept="image/*" multiple class="hidden" />
+          <div class="text-2xl mb-1.5">🖼️</div>
+          <p class="text-xs font-bold text-slate-200">군단원 목록 스샷을 드래그하거나 클릭하여 업로드 (다중 선택 가능)</p>
+          <p class="mt-1 text-[11px] text-slate-500">어제 스냅샷 대비 <b class="text-emerald-400">+60점 이상</b> 증가 시 오늘 지원 완료로 자동 판정됩니다.</p>
+          <div id="ocrFileList" class="mt-3 flex flex-wrap justify-center gap-1.5"></div>
+        </div>
+
+        <!-- 실행 버튼 줄 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button id="btnOcrSimulate" type="button" class="rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25 transition">
+            🧪 가상 스샷 시뮬레이션 (스샷 없이 테스트)
+          </button>
+          <button id="btnOcrRun" type="button" class="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-md hover:brightness-110 disabled:opacity-40 transition">
+            ✨ Gemini AI 분석 시작
+          </button>
+        </div>
+
+        <!-- 로딩 표시 -->
+        <div id="ocrLoading" class="hidden rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4 text-center space-y-2">
+          <div class="inline-block h-6 w-6 animate-spin rounded-full border-2 border-indigo-400 border-t-transparent"></div>
+          <p id="ocrLoadingText" class="text-xs font-semibold text-indigo-300">Gemini Vision AI가 스크린샷을 분석 중입니다...</p>
+        </div>
+
+        <!-- 분석 결과 검증 영역 -->
+        <div id="ocrResultSection" class="hidden space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span id="ocrResultSummary" class="text-xs font-bold text-gold-300">분석 결과</span>
+            <span class="text-[11px] text-slate-400">숫자나 완료 판정을 직접 수정할 수 있습니다.</span>
+          </div>
+
+          <!-- PC 결과 테이블 -->
+          <div class="hidden md:block desktop-only overflow-x-auto rounded-xl border border-slate-800 bg-navy-950">
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-slate-800 bg-navy-800/80 text-[11px] text-slate-400">
+                <tr>
+                  <th class="px-3 py-2">매칭 / 닉네임</th>
+                  <th class="px-2 py-2 text-right">어제 기준</th>
+                  <th class="px-2 py-2 text-right">스샷 인식</th>
+                  <th class="px-2 py-2 text-right">증가량(Δ)</th>
+                  <th class="px-2 py-2 text-center">판정</th>
+                  <th class="px-2 py-2 text-center">미접속</th>
+                  <th class="px-3 py-2 text-center">반영</th>
+                </tr>
+              </thead>
+              <tbody id="ocrResultBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+
+          <!-- 모바일 결과 카드 -->
+          <div id="ocrResultCards" class="space-y-2.5 md:hidden mobile-only"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 border-t border-slate-800 px-5 py-3 bg-navy-950/60">
+        <button type="button" data-close="modalOcr" class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">닫기</button>
+        <button id="btnOcrApply" type="button" disabled class="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40 transition">
+          ✅ 선택 항목 일괄 반영
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 3: 30명 5초 일괄 등록 ==================== -->
+  <div id="modalBulkImport" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-navy-900 p-5 shadow-2xl space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-white">📋 군단원 일괄 등록 (최대 30명)</h2>
+        <button type="button" data-close="modalBulkImport" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">닉네임을 한 줄에 하나씩 붙여넣으세요. 중복 닉네임은 자동으로 건너뜁니다.</p>
+      <textarea id="bulkImportText" rows="8" placeholder="조조&#10;관우&#10;여포&#10;제갈량" class="w-full rounded-xl border border-slate-700 bg-navy-950 p-3 text-xs text-white placeholder-slate-500 focus:border-gold-500 focus:outline-none"></textarea>
+      <div class="flex items-center justify-between gap-2">
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input id="bulkReplaceAll" type="checkbox" class="h-4 w-4 accent-rose-500" />
+          <span>기존 명단 덮어쓰기</span>
+        </label>
+        <div class="flex items-center gap-2">
+          <button type="button" data-close="modalBulkImport" class="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300">취소</button>
+          <button id="btnBulkImportSubmit" type="button" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500">일괄 등록</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4: 카톡방 복붙 미리보기 ==================== -->
+  <div id="modalCopyPreview" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-navy-900 p-5 shadow-2xl space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 id="copyModalTitle" class="text-base font-bold text-white">카톡방 공지 미리보기</h2>
+        <button type="button" data-close="modalCopyPreview" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800">✕</button>
+      </div>
+      <textarea id="copyPreviewText" rows="10" class="w-full rounded-xl border border-slate-700 bg-navy-950 p-3 font-sans text-xs leading-relaxed text-slate-100 focus:border-gold-500 focus:outline-none"></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close="modalCopyPreview" class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300">닫기</button>
+        <button id="btnDoCopy" type="button" class="rounded-xl bg-gold-500 px-5 py-2 text-xs font-bold text-navy-950 hover:bg-gold-400">📋 클립보드 복사</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 5: 군단 규칙 설정 ==================== -->
+  <div id="modalSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-navy-900 p-5 shadow-2xl space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-white">⚙️ 군단 규칙 & 데이터 설정</h2>
+        <button type="button" data-close="modalSettings" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="mb-1 block font-semibold text-slate-300">군단 이름</label>
+          <input id="setGuildName" type="text" maxlength="20" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 text-white focus:border-gold-500 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="mb-1 block font-semibold text-slate-300">주간 기여도 컷 프리셋</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-cut-preset="2000" class="rounded-xl border border-slate-700 bg-navy-950 py-2 text-center hover:border-gold-500 transition">
+              <div class="font-bold text-white">자유 (임무컷)</div>
+              <div class="text-[10px] text-slate-400">2,000점</div>
+            </button>
+            <button type="button" data-cut-preset="2466" class="rounded-xl border border-slate-700 bg-navy-950 py-2 text-center hover:border-gold-500 transition">
+              <div class="font-bold text-white">고급 1회형</div>
+              <div class="text-[10px] text-slate-400">2,466점</div>
+            </button>
+            <button type="button" data-cut-preset="9666" class="rounded-xl border border-slate-700 bg-navy-950 py-2 text-center hover:border-gold-500 transition">
+              <div class="font-bold text-white">풀기부형 (5회)</div>
+              <div class="text-[10px] text-slate-400">9,666점</div>
+            </button>
+            <div class="rounded-xl border border-slate-700 bg-navy-950 px-2.5 py-1.5">
+              <label class="block text-[10px] text-slate-400">직접 입력</label>
+              <input id="setWeeklyCut" type="number" min="0" max="11277" class="w-full bg-transparent font-mono text-xs font-bold text-gold-300 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-800 bg-navy-950/70 p-3 space-y-2">
+          <div class="font-semibold text-slate-300">데이터 초기화</div>
+          <button id="btnResetSample" type="button" class="w-full rounded-xl border border-rose-500/40 bg-rose-500/15 py-2 font-bold text-rose-300 hover:bg-rose-500/25 transition">
+            🔄 샘플 군단원 12명으로 초기화
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 border-t border-slate-800 pt-3">
+        <button type="button" data-close="modalSettings" class="rounded-xl border border-slate-700 px-4 py-2 font-semibold text-slate-300">취소</button>
+        <button id="btnSaveSettings" type="button" class="rounded-xl bg-gold-500 px-5 py-2 font-bold text-navy-950 hover:bg-gold-400">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 6: 커스텀 확인 다이얼로그 (confirm 대체) ==================== -->
+  <div id="modalConfirm" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-700 bg-navy-900 p-5 shadow-2xl space-y-4">
+      <h3 id="confirmTitle" class="text-sm font-bold text-white">확인</h3>
+      <p id="confirmMessage" class="text-xs leading-relaxed text-slate-300"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" type="button" class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">취소</button>
+        <button id="btnConfirmOk" type="button" class="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모바일 바텀 시트 1: 복사·공지 ==================== -->
+  <div id="sheetCopy" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/70 backdrop-blur-sm">
+    <div class="sheet-enter w-full max-w-md rounded-t-3xl border-t border-slate-700 bg-navy-900 p-5 pb-7 shadow-2xl space-y-3">
+      <div class="mx-auto h-1 w-10 rounded-full bg-slate-700"></div>
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">🔔 카톡방 복붙 · 공지</h2>
+        <button type="button" data-close="sheetCopy" class="rounded-lg p-1.5 text-slate-400">✕</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <button type="button" data-trigger="btnCopyRemind" class="flex w-full items-center justify-between rounded-2xl bg-gold-500 px-4 py-3.5 font-bold text-navy-950 active:scale-[0.98] transition">
+          <span>🔔 9시 리마인드 @멘션 복사</span>
+          <span class="text-[11px] opacity-80">미완료자 호출 →</span>
+        </button>
+        <button type="button" data-trigger="btnCopyWarning" class="flex w-full items-center justify-between rounded-2xl border border-amber-500/40 bg-amber-500/15 px-4 py-3.5 font-semibold text-amber-300 active:scale-[0.98] transition">
+          <span>🚨 22시 경고·강퇴 안내 공지</span>
+          <span class="text-[11px] opacity-80">공지 생성 →</span>
+        </button>
+        <button type="button" data-trigger="btnCopyWeekly" class="flex w-full items-center justify-between rounded-2xl border border-slate-700 bg-navy-800 px-4 py-3.5 font-semibold text-slate-200 active:scale-[0.98] transition">
+          <span>🏆 주간 정산 리포트 복사</span>
+          <span class="text-[11px] text-slate-400">TOP 3 요약 →</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모바일 바텀 시트 2: 운영·관리 ==================== -->
+  <div id="sheetOps" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/70 backdrop-blur-sm">
+    <div class="sheet-enter w-full max-w-md rounded-t-3xl border-t border-slate-700 bg-navy-900 p-5 pb-7 shadow-2xl space-y-3">
+      <div class="mx-auto h-1 w-10 rounded-full bg-slate-700"></div>
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">⚡ 군단 운영 · 관리</h2>
+        <button type="button" data-close="sheetOps" class="rounded-lg p-1.5 text-slate-400">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 text-xs">
+        <button type="button" data-trigger="btnBatchWarn" class="flex flex-col items-start gap-1 rounded-2xl border border-rose-500/40 bg-rose-500/15 p-3.5 font-semibold text-rose-300 active:scale-[0.98] transition">
+          <span class="text-base">⚠️</span>
+          <span>22시 일괄 경고 +1</span>
+        </button>
+        <button type="button" data-trigger="btnSnapshot" class="flex flex-col items-start gap-1 rounded-2xl border border-sky-500/40 bg-sky-500/15 p-3.5 font-semibold text-sky-300 active:scale-[0.98] transition">
+          <span class="text-base">📌</span>
+          <span>오늘 마감 (스냅샷)</span>
+        </button>
+        <button type="button" data-trigger="btnWeeklyReset" class="flex flex-col items-start gap-1 rounded-2xl border border-indigo-500/40 bg-indigo-500/15 p-3.5 font-semibold text-indigo-300 active:scale-[0.98] transition">
+          <span class="text-base">🔄</span>
+          <span>주간 정산·초기화</span>
+        </button>
+        <button type="button" data-trigger="btnBulkImport" class="flex flex-col items-start gap-1 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 p-3.5 font-semibold text-emerald-300 active:scale-[0.98] transition">
+          <span class="text-base">📋</span>
+          <span>30명 일괄 등록</span>
+        </button>
+        <button type="button" data-trigger="btnAddMember" class="flex flex-col items-start gap-1 rounded-2xl border border-slate-700 bg-navy-800 p-3.5 font-semibold text-slate-200 active:scale-[0.98] transition">
+          <span class="text-base">＋</span>
+          <span>군단원 1명 추가</span>
+        </button>
+        <button type="button" data-trigger="btnOpenSettings" class="flex flex-col items-start gap-1 rounded-2xl border border-slate-700 bg-navy-800 p-3.5 font-semibold text-slate-300 active:scale-[0.98] transition">
+          <span class="text-base">⚙️</span>
+          <span>군단 규칙 설정</span>
+        </button>
+      </div>
+      <div class="rounded-xl border border-gold-500/20 bg-navy-950/70 px-3 py-2 text-[11px] text-slate-400">
+        💡 일반(60) + 고급(300×5) + 토벌(17×3) = <b class="text-gold-300">일 1,611 / 주 11,277</b>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toastContainer" class="fixed bottom-20 left-4 right-4 md:left-auto md:right-5 md:bottom-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // ==================== 상수 & 초기 샘플 데이터 ====================
+      const STORAGE_KEY = 'samgukjigo_guild_manager_v3';
+      const MAX_MEMBERS = 30;
+      const DAILY_KICK_LIMIT = 3;
+      const OCR_DONE_DELTA = 60; // 60점 이상 증가 시 오늘 완료 자동 판정
+
+      const SAMPLE_MEMBERS = [
+        { id: 'm1',  name: '대황리브', role: '군단장',   weeklyContrib: 8055, prevContrib: 6444, supportedToday: true,  warnings: 0, inactiveDays: 0, exempt: false, memo: '풀기부 유지' },
+        { id: 'm2',  name: '천하관우', role: '부군단장', weeklyContrib: 7850, prevContrib: 6239, supportedToday: true,  warnings: 0, inactiveDays: 0, exempt: false, memo: '토벌전 1위' },
+        { id: 'm3',  name: '적토여포', role: '부군단장', weeklyContrib: 6444, prevContrib: 4833, supportedToday: true,  warnings: 0, inactiveDays: 0, exempt: false, memo: '' },
+        { id: 'm4',  name: '와룡제갈', role: '군단원',   weeklyContrib: 5120, prevContrib: 4709, supportedToday: true,  warnings: 0, inactiveDays: 0, exempt: false, memo: '고급 1회형' },
+        { id: 'm5',  name: '조조맹덕', role: '군단원',   weeklyContrib: 4833, prevContrib: 4833, supportedToday: false, warnings: 0, inactiveDays: 1, exempt: false, memo: '오늘 미완료' },
+        { id: 'm6',  name: '상산조운', role: '군단원',   weeklyContrib: 3222, prevContrib: 3222, supportedToday: false, warnings: 1, inactiveDays: 1, exempt: false, memo: '어제 1회 경고' },
+        { id: 'm7',  name: '강동손책', role: '군단원',   weeklyContrib: 2466, prevContrib: 2055, supportedToday: true,  warnings: 1, inactiveDays: 0, exempt: false, memo: '오늘은 완료' },
+        { id: 'm8',  name: '서량마초', role: '군단원',   weeklyContrib: 1611, prevContrib: 1611, supportedToday: false, warnings: 2, inactiveDays: 2, exempt: false, memo: '주간 2회 누적 강퇴대상' },
+        { id: 'm9',  name: '봉추방통', role: '군단원',   weeklyContrib: 2877, prevContrib: 2877, supportedToday: false, warnings: 0, inactiveDays: 0, exempt: true,  memo: '야간근무 23시 이후 접속' },
+        { id: 'm10', name: '미주랑주유', role: '군단원', weeklyContrib: 1950, prevContrib: 1950, supportedToday: false, warnings: 0, inactiveDays: 0, exempt: true,  memo: '주말 여행 휴가' },
+        { id: 'm11', name: '동탁중영', role: '군단원',   weeklyContrib: 411,  prevContrib: 411,  supportedToday: false, warnings: 2, inactiveDays: 4, exempt: false, memo: '4일 미접 (추방한도 면제)' },
+        { id: 'm12', name: '원소본초', role: '군단원',   weeklyContrib: 9200, prevContrib: 7589, supportedToday: true,  warnings: 0, inactiveDays: 0, exempt: false, memo: '성실 풀기부' },
+      ];
+
+      function createDefaultState() {
+        return {
+          settings: {
+            guildName: '천하통일 군단',
+            weeklyCut: 2466,
+          },
+          kicksToday: 0,
+          lastKickDate: getTodayKey(),
+          members: SAMPLE_MEMBERS.map(m => ({ ...m })),
+          history: [],
+        };
+      }
+
+      function getTodayKey() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      // 상태 로드 & 저장
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.members)) return createDefaultState();
+          if (parsed.lastKickDate !== getTodayKey()) {
+            parsed.kicksToday = 0;
+            parsed.lastKickDate = getTodayKey();
+          }
+          parsed.settings = parsed.settings || { guildName: '천하통일 군단', weeklyCut: 2466 };
+          parsed.history = Array.isArray(parsed.history) ? parsed.history : [];
+          return parsed;
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      let state = loadState();
+      let currentTab = 'members';
+      let currentFilter = 'all';
+      let ocrFiles = [];
+      let ocrRows = [];
+      let confirmCallback = null;
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast('브라우저 저장 공간이 부족합니다.', 'error');
+        }
+      }
+
+      // ==================== 유틸리티 ====================
+      const $ = id => document.getElementById(id);
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg, type = 'info') {
+        const container = $('toastContainer');
+        if (!container) return;
+        const colors = {
+          success: 'border-emerald-500/50 bg-emerald-950/95 text-emerald-200',
+          error: 'border-rose-500/50 bg-rose-950/95 text-rose-200',
+          warning: 'border-amber-500/50 bg-amber-950/95 text-amber-200',
+          info: 'border-indigo-500/50 bg-navy-800/95 text-slate-100',
+        };
+        const el = document.createElement('div');
+        el.className = `toast-enter pointer-events-auto rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-xl ${colors[type] || colors.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s';
+          setTimeout(() => el.remove(), 260);
+        }, 2600);
+      }
+
+      function openModal(id) {
+        const el = $(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = $(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        $('confirmTitle').textContent = title;
+        $('confirmMessage').textContent = message;
+        confirmCallback = onConfirm;
+        openModal('modalConfirm');
+      }
+
+      function copyToClipboard(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        if (ok) showToast('클립보드에 복사되었습니다! 카톡방에 붙여넣으세요.', 'success');
+        else showToast('복사에 실패했습니다. 텍스트를 직접 복사해 주세요.', 'error');
+      }
+
+      // ==================== 22:00 실시간 카운트다운 ====================
+      function updateCountdown() {
+        const now = new Date();
+        const deadline = new Date(now);
+        deadline.setHours(22, 0, 0, 0);
+
+        const labelEl = $('countdownLabel');
+        const timerEl = $('countdownTimer');
+        const dotEl = $('countdownDot');
+        if (!labelEl || !timerEl || !dotEl) return;
+
+        let diffMs = deadline - now;
+        if (diffMs <= 0) {
+          // 22시 이후 -> 내일 22시까지 표시하되 마감됨 안내
+          labelEl.textContent = '22:00 마감 완료 (내일까지)';
+          dotEl.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
+          deadline.setDate(deadline.getDate() + 1);
+          diffMs = deadline - now;
+        } else {
+          const hrs = Math.floor(diffMs / 3600000);
+          labelEl.textContent = hrs < 1 ? '⚠️ 곧 22:00 마감!' : '오늘 22:00 마감까지';
+          dotEl.className = hrs < 1 ? 'h-2.5 w-2.5 rounded-full bg-rose-400 animate-ping' : 'h-2.5 w-2.5 rounded-full bg-gold-400 animate-pulse';
+        }
+
+        const totalSec = Math.max(0, Math.floor(diffMs / 1000));
+        const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        timerEl.textContent = `${h}:${m}:${s}`;
+      }
+
+      // ==================== 메인 렌더링 ====================
+      function renderAll() {
+        const { members, settings } = state;
+
+        // 헤더 정보
+        $('headerGuildName').textContent = settings.guildName || '삼국지GO! 군단';
+        $('headerRuleSummary').textContent = `22:00 마감 · 경고 2회 강퇴 · 주간컷 ${Number(settings.weeklyCut || 0).toLocaleString()}점`;
+
+        // KPI 계산
+        const total = members.length;
+        const exemptList = members.filter(m => m.exempt);
+        const activeList = members.filter(m => !m.exempt);
+        const doneCount = activeList.filter(m => m.supportedToday).length;
+        const uncompletedCount = activeList.length - doneCount;
+        const rate = activeList.length ? Math.round((doneCount / activeList.length) * 100) : 0;
+        const warn1Count = members.filter(m => m.warnings === 1).length;
+        const kickTargetCount = members.filter(m => m.warnings >= 2).length;
+        const inactive3Count = members.filter(m => m.inactiveDays >= 3).length;
+        const kicksLeft = Math.max(0, DAILY_KICK_LIMIT - (state.kicksToday || 0));
+
+        $('kpiTotal').textContent = total;
+        $('kpiExemptInfo').textContent = `휴가/예외 ${exemptList.length}명`;
+        $('kpiDone').textContent = doneCount;
+        $('kpiTarget').textContent = `/ ${activeList.length}명`;
+        $('kpiRateBadge').textContent = `${rate}%`;
+        $('kpiProgressBar').style.width = `${rate}%`;
+        $('kpiWarn1').textContent = warn1Count;
+        $('kpiKickTarget').textContent = kickTargetCount;
+        $('kpiKicksLeft').textContent = kicksLeft;
+        $('kpiKicksLeft').className = `text-2xl font-extrabold ${kicksLeft === 0 ? 'text-rose-400' : 'text-white'}`;
+        $('kpiInactive3').textContent = `3일+ 미접 면제 ${inactive3Count}명`;
+
+        // 모바일 하단 배지
+        const mBadge = $('mNavUncompletedBadge');
+        if (mBadge) {
+          mBadge.textContent = uncompletedCount;
+          mBadge.classList.toggle('hidden', uncompletedCount === 0);
+        }
+
+        // 필터 필
+        const filters = [
+          { key: 'all',         label: '전체',       count: total },
+          { key: 'uncompleted', label: '오늘 미완료', count: uncompletedCount },
+          { key: 'warn1',       label: '경고 1회',    count: warn1Count },
+          { key: 'kick',        label: '강퇴 대상',   count: kickTargetCount },
+          { key: 'exempt',      label: '휴가/예외',   count: exemptList.length },
+          { key: 'inactive3',   label: '3일+ 미접',   count: inactive3Count },
+        ];
+        $('filterPills').innerHTML = filters.map(f => {
+          const active = currentFilter === f.key;
+          return `<button type="button" data-filter="${f.key}" class="shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+            active
+              ? 'bg-gold-500 text-navy-950 shadow-sm'
+              : 'border border-slate-800 bg-navy-900 text-slate-300 hover:border-slate-600'
+          }">${f.label} <span class="ml-0.5 opacity-80">${f.count}</span></button>`;
+        }).join('');
+
+        // 빠른 미완료 토글 칩 바 (휴가자 제외)
+        $('quickToggleChips').innerHTML = activeList.map(m => `
+          <button type="button" data-quick-toggle="${m.id}" class="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-semibold transition ${
+            m.supportedToday
+              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/40'
+              : 'border border-rose-500/50 bg-rose-500/20 text-rose-300 hover:bg-emerald-500/20 hover:text-emerald-300'
+          }">
+            ${m.supportedToday ? '✓' : '✕'} ${escapeHtml(m.name)}
+          </button>
+        `).join('') || '<span class="text-slate-500">대상 군단원이 없습니다.</span>';
+
+        // 필터링 & 정렬
+        const query = ($('searchInput').value || '').trim().toLowerCase();
+        const sortBy = $('sortSelect').value || 'status';
+
+        let list = members.filter(m => {
+          if (currentFilter === 'uncompleted' && (m.supportedToday || m.exempt)) return false;
+          if (currentFilter === 'warn1' && m.warnings !== 1) return false;
+          if (currentFilter === 'kick' && m.warnings < 2) return false;
+          if (currentFilter === 'exempt' && !m.exempt) return false;
+          if (currentFilter === 'inactive3' && m.inactiveDays < 3) return false;
+          if (query && !m.name.toLowerCase().includes(query) && !(m.memo || '').toLowerCase().includes(query)) return false;
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (sortBy === 'contribDesc') return b.weeklyContrib - a.weeklyContrib;
+          if (sortBy === 'contribAsc') return a.weeklyContrib - b.weeklyContrib;
+          if (sortBy === 'deltaDesc') return (b.weeklyContrib - b.prevContrib) - (a.weeklyContrib - a.prevContrib);
+          if (sortBy === 'inactiveDesc') return b.inactiveDays - a.inactiveDays;
+          // 기본: 미완료(휴가제외) -> 경고 높은순 -> 기여도 낮은순
+          const aScore = (a.exempt ? -10 : (!a.supportedToday ? 20 : 0)) + a.warnings * 10;
+          const bScore = (b.exempt ? -10 : (!b.supportedToday ? 20 : 0)) + b.warnings * 10;
+          if (bScore !== aScore) return bScore - aScore;
+          return a.weeklyContrib - b.weeklyContrib;
+        });
+
+        $('emptyMemberMsg').classList.toggle('hidden', list.length > 0);
+        renderDesktopTable(list);
+        renderMobileCards(list);
+        renderHistory();
+      }
+
+      function getRoleBadge(role) {
+        if (role === '군단장') return '<span class="rounded bg-gold-500/20 px-1.5 py-0.5 text-[10px] font-bold text-gold-300 border border-gold-500/30">군단장</span>';
+        if (role === '부군단장') return '<span class="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-bold text-indigo-300 border border-indigo-500/30">부군단장</span>';
+        return '';
+      }
+
+      function getWarningBadge(m) {
+        if (m.warnings >= 2) return '<span class="rounded-lg bg-rose-500/20 border border-rose-500/50 px-2 py-0.5 text-[11px] font-extrabold text-rose-300">🚨 강퇴 대상 (2/2)</span>';
+        if (m.warnings === 1) return '<span class="rounded-lg bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[11px] font-bold text-amber-300">⚠️ 경고 1/2</span>';
+        return '<span class="rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">정상 0/2</span>';
+      }
+
+      function renderDesktopTable(list) {
+        const cut = Number(state.settings.weeklyCut || 0);
+        $('memberTableBody').innerHTML = list.map(m => {
+          const delta = m.weeklyContrib - (m.prevContrib || 0);
+          const underCut = m.weeklyContrib < cut;
+          return `
+            <tr class="hover:bg-navy-800/40 transition ${m.warnings >= 2 ? 'bg-rose-950/15' : ''}">
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-white">${escapeHtml(m.name)}</span>
+                  ${getRoleBadge(m.role)}
+                  ${m.exempt ? '<span class="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">휴가</span>' : ''}
+                </div>
+              </td>
+              <td class="px-3 py-3 text-center">
+                ${m.exempt
+                  ? '<span class="text-[11px] text-sky-400 font-semibold">예외 제외</span>'
+                  : `<button type="button" data-quick-toggle="${m.id}" class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                      m.supportedToday
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
+                        : 'bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30'
+                    }">${m.supportedToday ? '✓ 완료' : '✕ 미완료'}</button>`
+                }
+              </td>
+              <td class="px-3 py-3 text-right font-mono">
+                <div class="font-bold ${underCut ? 'text-amber-300' : 'text-white'}">${m.weeklyContrib.toLocaleString()}</div>
+                <div class="text-[10px] ${delta >= OCR_DONE_DELTA ? 'text-emerald-400' : 'text-slate-500'}">
+                  Δ ${delta >= 0 ? '+' : ''}${delta.toLocaleString()}
+                </div>
+              </td>
+              <td class="px-3 py-3 text-center">
+                ${m.inactiveDays >= 3
+                  ? `<span class="rounded-md bg-sky-500/20 border border-sky-500/40 px-2 py-0.5 text-[11px] font-bold text-sky-300">${m.inactiveDays}일+ (면제)</span>`
+                  : `<span class="text-slate-400">${m.inactiveDays === 0 ? '접속중' : `${m.inactiveDays}일 전`}</span>`
+                }
+              </td>
+              <td class="px-3 py-3 text-center">${getWarningBadge(m)}</td>
+              <td class="px-3 py-3 max-w-[160px] truncate text-slate-400">${escapeHtml(m.memo || '-')}</td>
+              <td class="px-4 py-3 text-right">
+                <button type="button" data-edit-member="${m.id}" class="rounded-lg border border-slate-700 bg-navy-800 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:border-gold-500/50 hover:text-gold-300 transition">수정</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderMobileCards(list) {
+        const cut = Number(state.settings.weeklyCut || 0);
+        $('memberCardList').innerHTML = list.map(m => {
+          const delta = m.weeklyContrib - (m.prevContrib || 0);
+          const underCut = m.weeklyContrib < cut;
+          return `
+            <div class="rounded-2xl border ${m.warnings >= 2 ? 'border-rose-500/50 bg-rose-950/15' : 'border-slate-800 bg-navy-900/90'} p-3.5 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-extrabold text-sm text-white">${escapeHtml(m.name)}</span>
+                    ${getRoleBadge(m.role)}
+                    ${m.exempt ? '<span class="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">휴가</span>' : ''}
+                  </div>
+                  <div class="mt-1 flex items-center gap-2 text-[11px]">
+                    ${getWarningBadge(m)}
+                    ${m.inactiveDays >= 3
+                      ? `<span class="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">${m.inactiveDays}일+ 면제</span>`
+                      : `<span class="text-slate-500">${m.inactiveDays === 0 ? '오늘 접속' : `${m.inactiveDays}일 전`}</span>`
+                    }
+                  </div>
+                </div>
+                <button type="button" data-edit-member="${m.id}" class="shrink-0 rounded-xl border border-slate-700 bg-navy-800 px-3 py-1.5 text-xs font-semibold text-slate-200 active:scale-95 transition">수정</button>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 rounded-xl bg-navy-950/70 px-3 py-2">
+                <div>
+                  <div class="text-[10px] text-slate-500">주간 기여도</div>
+                  <div class="flex items-baseline gap-1.5 font-mono">
+                    <span class="text-sm font-extrabold ${underCut ? 'text-amber-300' : 'text-white'}">${m.weeklyContrib.toLocaleString()}</span>
+                    <span class="text-[11px] font-bold ${delta >= OCR_DONE_DELTA ? 'text-emerald-400' : 'text-slate-500'}">(${delta >= 0 ? '+' : ''}${delta.toLocaleString()})</span>
+                  </div>
+                </div>
+                ${m.exempt
+                  ? '<span class="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-bold text-sky-300">예외</span>'
+                  : `<button type="button" data-quick-toggle="${m.id}" class="rounded-xl px-3.5 py-2 text-xs font-bold active:scale-95 transition ${
+                      m.supportedToday
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                    }">${m.supportedToday ? '✓ 오늘 완료' : '✕ 미완료'}</button>`
+                }
+              </div>
+
+              ${m.memo ? `<p class="text-[11px] text-slate-400 truncate">📝 ${escapeHtml(m.memo)}</p>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderHistory() {
+        const listEl = $('historyList');
+        const emptyEl = $('emptyHistoryMsg');
+        if (!state.history.length) {
+          listEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+        listEl.innerHTML = state.history.map(h => `
+          <div class="rounded-2xl border border-slate-800 bg-navy-900/90 p-4 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span class="font-bold text-gold-300">📅 ${escapeHtml(h.date)} 정산</span>
+              <span class="text-slate-400">인원 ${h.memberCount}명 · 평균 <b class="text-white">${h.avgContrib.toLocaleString()}</b>점</span>
+            </div>
+            <div class="space-y-1">
+              <div class="text-[11px] font-semibold text-slate-400">🏆 주간 기여도 TOP 3</div>
+              ${h.top3.map((t, i) => `<div class="flex justify-between"><span>${['🥇','🥈','🥉'][i] || ''} ${escapeHtml(t.name)}</span><span class="font-mono font-bold text-gold-300">${t.contrib.toLocaleString()}점</span></div>`).join('')}
+            </div>
+            <div class="text-[11px] text-slate-500">주간컷(${h.weeklyCut.toLocaleString()}점) 미달: ${h.underCutCount}명 · 강퇴대상(2회): ${h.kickCount}명</div>
+          </div>
+        `).join('');
+      }
+
+      // ==================== 탭 전환 & PC/모바일 뷰 토글 ====================
+      function switchTab(tab) {
+        currentTab = tab;
+        const isMembers = tab === 'members';
+        $('panelMembers').classList.toggle('hidden', !isMembers);
+        $('panelHistory').classList.toggle('hidden', isMembers);
+
+        $('tabBtnMembers').className = isMembers
+          ? 'border-b-2 border-gold-400 px-4 py-2.5 text-sm font-bold text-gold-400 transition'
+          : 'border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-slate-400 hover:text-slate-200 transition';
+        $('tabBtnHistory').className = !isMembers
+          ? 'border-b-2 border-gold-400 px-4 py-2.5 text-sm font-bold text-gold-400 transition'
+          : 'border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-slate-400 hover:text-slate-200 transition';
+
+        $('mNavMembers').classList.toggle('text-gold-400', isMembers);
+        $('mNavMembers').classList.toggle('text-slate-400', !isMembers);
+        $('mNavHistory').classList.toggle('text-gold-400', !isMembers);
+        $('mNavHistory').classList.toggle('text-slate-400', isMembers);
+      }
+
+      $('btnToggleViewMode').addEventListener('click', () => {
+        const active = document.body.classList.toggle('force-mobile');
+        $('btnToggleViewMode').textContent = active ? '🖥️ PC 뷰' : '📱 모바일 뷰';
+        showToast(active ? '📱 모바일 앱 뷰(430px)로 전환되었습니다.' : '🖥️ PC 데스크톱 뷰로 전환되었습니다.', 'info');
+      });
+
+      $('tabBtnMembers').addEventListener('click', () => switchTab('members'));
+      $('tabBtnHistory').addEventListener('click', () => switchTab('history'));
+
+      // 모바일 하단 내비게이션
+      $('mNavMembers').addEventListener('click', () => { switchTab('members'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+      $('mNavHistory').addEventListener('click', () => { switchTab('history'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+      $('mNavOcr').addEventListener('click', () => openOcrModal());
+      $('mNavCopy').addEventListener('click', () => openModal('sheetCopy'));
+      $('mNavOps').addEventListener('click', () => openModal('sheetOps'));
+      $('btnMobileQuickOcr').addEventListener('click', () => openOcrModal());
+      $('btnMobileQuickAllDone').addEventListener('click', () => $('btnMarkAllDone').click());
+
+      // 바텀 시트 버튼 -> 실제 액션 트리거
+      document.querySelectorAll('[data-trigger]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-trigger');
+          closeModal('sheetCopy');
+          closeModal('sheetOps');
+          const el = $(targetId);
+          if (el) el.click();
+        });
+      });
+
+      // 공통 모달 닫기
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
+      });
+      ['modalMember', 'modalOcr', 'modalBulkImport', 'modalCopyPreview', 'modalSettings', 'modalConfirm', 'sheetCopy', 'sheetOps'].forEach(id => {
+        const el = $(id);
+        if (el) el.addEventListener('click', e => { if (e.target === el) closeModal(id); });
+      });
+
+      // 확인 모달 버튼
+      $('btnConfirmCancel').addEventListener('click', () => { confirmCallback = null; closeModal('modalConfirm'); });
+      $('btnConfirmOk').addEventListener('click', () => {
+        const fn = confirmCallback;
+        confirmCallback = null;
+        closeModal('modalConfirm');
+        if (typeof fn === 'function') fn();
+      });
+
+      // ==================== 필터 · 검색 · 빠른 토글 ====================
+      $('filterPills').addEventListener('click', e => {
+        const btn = e.target.closest('[data-filter]');
+        if (!btn) return;
+        currentFilter = btn.getAttribute('data-filter');
+        renderAll();
+      });
+      $('searchInput').addEventListener('input', renderAll);
+      $('sortSelect').addEventListener('change', renderAll);
+
+      // 위임: 완료/미완료 즉시 토글 & 수정 모달 열기
+      document.addEventListener('click', e => {
+        const toggleBtn = e.target.closest('[data-quick-toggle]');
+        if (toggleBtn) {
+          const id = toggleBtn.getAttribute('data-quick-toggle');
+          const m = state.members.find(x => x.id === id);
+          if (!m || m.exempt) return;
+          m.supportedToday = !m.supportedToday;
+          saveState();
+          renderAll();
+          showToast(`${m.name}: ${m.supportedToday ? '오늘 완료 처리' : '미완료로 변경'}`, m.supportedToday ? 'success' : 'warning');
+          return;
+        }
+        const editBtn = e.target.closest('[data-edit-member]');
+        if (editBtn) {
+          openMemberModal(editBtn.getAttribute('data-edit-member'));
+        }
+      });
+
+      // ==================== 핵심 운영 액션 ====================
+      // 1) 전원 완료 처리
+      $('btnMarkAllDone').addEventListener('click', () => {
+        let count = 0;
+        state.members.forEach(m => {
+          if (!m.exempt && !m.supportedToday) {
+            m.supportedToday = true;
+            count++;
+          }
+        });
+        saveState();
+        renderAll();
+        showToast(count > 0 ? `⚡ 휴가자 제외 ${count}명을 오늘 완료 처리했습니다. 이제 안 한 사람만 칩에서 누르세요!` : '이미 전원 완료 상태입니다.', 'success');
+      });
+
+      // 2) 오늘 마감 (스냅샷 저장)
+      $('btnSnapshot').addEventListener('click', () => {
+        openConfirm(
+          '오늘 마감 (스냅샷 저장)',
+          '현재 모든 군단원의 주간 기여도를 "어제 기준(prevContrib)"으로 저장하고, 내일 체크를 위해 완료 상태를 초기화할까요?',
+          () => {
+            state.members.forEach(m => {
+              m.prevContrib = m.weeklyContrib;
+              m.supportedToday = false;
+            });
+            saveState();
+            renderAll();
+            showToast('📌 오늘 스냅샷 저장 완료! 내일 OCR 시 증가량(Δ)이 자동 계산됩니다.', 'success');
+          }
+        );
+      });
+
+      // 3) 22시 미완료 일괄 경고 +1
+      $('btnBatchWarn').addEventListener('click', () => {
+        const targets = state.members.filter(m => !m.supportedToday && !m.exempt);
+        if (!targets.length) {
+          showToast('오늘 미완료 인원이 없습니다!', 'info');
+          return;
+        }
+        openConfirm(
+          '22시 미완료 일괄 경고 +1',
+          `휴가/예외를 제외한 미완료 ${targets.length}명(${targets.map(t => t.name).join(', ')})에게 경고 +1회를 부여할까요?`,
+          () => {
+            targets.forEach(m => { m.warnings = Math.min(2, (m.warnings || 0) + 1); });
+            saveState();
+            renderAll();
+            showToast(`⚠️ 미완료 ${targets.length}명에게 경고 +1회를 부여했습니다.`, 'warning');
+          }
+        );
+      });
+
+      // 4) 주간 정산 & 초기화
+      $('btnWeeklyReset').addEventListener('click', () => {
+        openConfirm(
+          '주간 정산 & 초기화',
+          '현재 주간 기록을 [정산 기록]에 보관하고, 전원 주간 기여도·스냅샷·경고 횟수를 0으로 초기화할까요?',
+          () => {
+            const sorted = [...state.members].sort((a, b) => b.weeklyContrib - a.weeklyContrib);
+            const avg = state.members.length ? Math.round(state.members.reduce((s, m) => s + m.weeklyContrib, 0) / state.members.length) : 0;
+            state.history.unshift({
+              date: getTodayKey(),
+              memberCount: state.members.length,
+              avgContrib: avg,
+              weeklyCut: state.settings.weeklyCut,
+              underCutCount: state.members.filter(m => m.weeklyContrib < state.settings.weeklyCut).length,
+              kickCount: state.members.filter(m => m.warnings >= 2).length,
+              top3: sorted.slice(0, 3).map(m => ({ name: m.name, contrib: m.weeklyContrib })),
+            });
+            state.members.forEach(m => {
+              m.weeklyContrib = 0;
+              m.prevContrib = 0;
+              m.warnings = 0;
+              m.supportedToday = false;
+            });
+            saveState();
+            renderAll();
+            showToast('🔄 주간 정산 기록 보관 및 초기화가 완료되었습니다.', 'success');
+          }
+        );
+      });
+
+      // ==================== 군단원 추가 / 상세 수정 모달 ====================
+      function updateTodayCalcPreview() {
+        const n = Number($('editNormalSupport').value) * 60;
+        const a = Number($('editAdvSupport').value) * 300;
+        const r = Number($('editRaidCount').value) * 17;
+        const sum = n + a + r;
+        $('calcTodayPoints').textContent = `+${sum.toLocaleString()}점`;
+        return sum;
+      }
+      ['editNormalSupport', 'editAdvSupport', 'editRaidCount'].forEach(id => {
+        $(id).addEventListener('change', updateTodayCalcPreview);
+      });
+
+      $('btnApplyTodayCalc').addEventListener('click', () => {
+        const addPts = updateTodayCalcPreview();
+        if (addPts <= 0) {
+          showToast('지원 또는 토벌전 횟수를 1회 이상 선택해 주세요.', 'warning');
+          return;
+        }
+        const cur = parseInt($('editWeeklyContrib').value, 10) || 0;
+        $('editWeeklyContrib').value = cur + addPts;
+        $('editSupportedToday').checked = true;
+        showToast(`+${addPts.toLocaleString()}점이 주간 기여도에 반영되었습니다. [저장]을 눌러주세요.`, 'success');
+      });
+
+      function openMemberModal(id = null) {
+        const isEdit = Boolean(id);
+        const m = isEdit ? state.members.find(x => x.id === id) : null;
+
+        $('modalMemberTitle').textContent = isEdit ? `군단원 수정 · ${m.name}` : '새 군단원 추가';
+        $('editMemberId').value = m ? m.id : '';
+        $('editName').value = m ? m.name : '';
+        $('editRole').value = m ? m.role : '군단원';
+        $('editWeeklyContrib').value = m ? m.weeklyContrib : 0;
+        $('editInactiveDays').value = m ? m.inactiveDays : 0;
+        $('editWarnings').value = m ? m.warnings : 0;
+        $('editSupportedToday').checked = m ? m.supportedToday : false;
+        $('editExempt').checked = m ? m.exempt : false;
+        $('editMemo').value = m ? (m.memo || '') : '';
+        $('editNormalSupport').value = '1';
+        $('editAdvSupport').value = '5';
+        $('editRaidCount').value = '3';
+        updateTodayCalcPreview();
+
+        const kickBtn = $('btnKickMember');
+        kickBtn.classList.toggle('hidden', !isEdit);
+        if (m) {
+          kickBtn.textContent = m.inactiveDays >= 3 ? '🚪 추방 (3일+ 한도면제)' : '🚪 추방하기';
+        }
+        openModal('modalMember');
+      }
+
+      $('btnAddMember').addEventListener('click', () => {
+        if (state.members.length >= MAX_MEMBERS) {
+          showToast('군단 정원(30명)이 가득 찼습니다.', 'error');
+          return;
+        }
+        openMemberModal(null);
+      });
+
+      $('formMember').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = $('editMemberId').value;
+        const name = $('editName').value.trim();
+        if (!name) return;
+
+        const payload = {
+          name,
+          role: $('editRole').value,
+          weeklyContrib: Math.max(0, parseInt($('editWeeklyContrib').value, 10) || 0),
+          inactiveDays: Math.max(0, parseInt($('editInactiveDays').value, 10) || 0),
+          warnings: Math.min(2, Math.max(0, parseInt($('editWarnings').value, 10) || 0)),
+          supportedToday: $('editSupportedToday').checked,
+          exempt: $('editExempt').checked,
+          memo: $('editMemo').value.trim(),
+        };
+
+        if (id) {
+          const idx = state.members.findIndex(x => x.id === id);
+          if (idx !== -1) state.members[idx] = { ...state.members[idx], ...payload };
+          showToast(`${name} 정보가 수정되었습니다.`, 'success');
+        } else {
+          state.members.push({
+            id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            prevContrib: payload.weeklyContrib,
+            ...payload,
+          });
+          showToast(`${name} 군단원이 추가되었습니다.`, 'success');
+        }
+        saveState();
+        closeModal('modalMember');
+        renderAll();
+      });
+
+      $('btnKickMember').addEventListener('click', () => {
+        const id = $('editMemberId').value;
+        const m = state.members.find(x => x.id === id);
+        if (!m) return;
+        const isExemptKick = m.inactiveDays >= 3;
+        const kicksLeft = Math.max(0, DAILY_KICK_LIMIT - (state.kicksToday || 0));
+
+        if (!isExemptKick && kicksLeft <= 0) {
+          showToast('오늘 일일 추방 한도(3명)를 모두 사용했습니다. (3일+ 미접속자만 추가 추방 가능)', 'error');
+          return;
+        }
+
+        openConfirm(
+          '군단원 추방 확인',
+          isExemptKick
+            ? `[${m.name}]님은 ${m.inactiveDays}일 이상 미접속으로 일일 추방 한도 차감 없이 추방됩니다. 진행할까요?`
+            : `[${m.name}]님을 추방할까요? (일일 추방 잔여: ${kicksLeft} → ${kicksLeft - 1}명)`,
+          () => {
+            state.members = state.members.filter(x => x.id !== id);
+            if (!isExemptKick) state.kicksToday = (state.kicksToday || 0) + 1;
+            saveState();
+            closeModal('modalMember');
+            renderAll();
+            showToast(`🚪 ${m.name}님을 추방했습니다.`, 'warning');
+          }
+        );
+      });
+
+      // ==================== 30명 일괄 등록 ====================
+      $('btnBulkImport').addEventListener('click', () => {
+        $('bulkImportText').value = '';
+        $('bulkReplaceAll').checked = false;
+        openModal('modalBulkImport');
+      });
+
+      $('btnBulkImportSubmit').addEventListener('click', () => {
+        const lines = $('bulkImportText').value
+          .split(/\r?\n/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        if (!lines.length) {
+          showToast('등록할 닉네임을 입력해 주세요.', 'warning');
+          return;
+        }
+        const replace = $('bulkReplaceAll').checked;
+        if (replace) state.members = [];
+
+        const existingNames = new Set(state.members.map(m => m.name));
+        let added = 0;
+        for (const name of lines) {
+          if (state.members.length >= MAX_MEMBERS) break;
+          if (existingNames.has(name)) continue;
+          existingNames.add(name);
+          state.members.push({
+            id: 'm_' + Date.now() + '_' + added + '_' + Math.random().toString(36).slice(2, 5),
+            name,
+            role: '군단원',
+            weeklyContrib: 0,
+            prevContrib: 0,
+            supportedToday: false,
+            warnings: 0,
+            inactiveDays: 0,
+            exempt: false,
+            memo: '',
+          });
+          added++;
+        }
+        saveState();
+        closeModal('modalBulkImport');
+        renderAll();
+        showToast(`📋 ${added}명의 군단원이 일괄 등록되었습니다.`, 'success');
+      });
+
+      // ==================== 카톡방 복붙 공지 생성기 3종 ====================
+      function openCopyModal(title, text) {
+        $('copyModalTitle').textContent = title;
+        $('copyPreviewText').value = text;
+        openModal('modalCopyPreview');
+      }
+
+      $('btnCopyRemind').addEventListener('click', () => {
+        const uncompleted = state.members.filter(m => !m.supportedToday && !m.exempt);
+        const mentions = uncompleted.length ? uncompleted.map(m => `@${m.name}`).join(' ') : '(전원 완료!)';
+        const text = `[${state.settings.guildName}] 22시 마감 리마인드 🔔\n\n${mentions}\n\n오늘 22:00 마감 전까지 군단 지원 및 토벌전 완료 부탁드립니다!\n(22시 미완료 시 경고 1회 / 주간 2회 누적 시 강퇴)`;
+        openCopyModal('🔔 9시 리마인드 @멘션', text);
+      });
+
+      $('btnCopyWarning').addEventListener('click', () => {
+        const warn1 = state.members.filter(m => m.warnings === 1).map(m => m.name);
+        const kick2 = state.members.filter(m => m.warnings >= 2).map(m => m.name);
+        const inactive3 = state.members.filter(m => m.inactiveDays >= 3).map(m => `${m.name}(${m.inactiveDays}일)`);
+        const text = `[${state.settings.guildName}] 22시 마감 경고·강퇴 안내 🚨\n\n• 경고 1회 (${warn1.length}명): ${warn1.length ? warn1.join(', ') : '없음'}\n• 강퇴 대상 2회 누적 (${kick2.length}명): ${kick2.length ? kick2.join(', ') : '없음'}\n• 3일+ 장기 미접 (${inactive3.length}명): ${inactive3.length ? inactive3.join(', ') : '없음'}\n\n※ 개인 사정이 있으신 분은 사전에 말씀해 주시면 예외 처리해 드립니다.`;
+        openCopyModal('🚨 22시 경고·강퇴 공지', text);
+      });
+
+      $('btnCopyWeekly').addEventListener('click', () => {
+        const sorted = [...state.members].sort((a, b) => b.weeklyContrib - a.weeklyContrib);
+        const top3 = sorted.slice(0, 3).map((m, i) => `${['🥇','🥈','🥉'][i]} ${m.name} (${m.weeklyContrib.toLocaleString()}점)`).join('\n');
+        const avg = state.members.length ? Math.round(state.members.reduce((s, m) => s + m.weeklyContrib, 0) / state.members.length) : 0;
+        const under = state.members.filter(m => m.weeklyContrib < state.settings.weeklyCut && !m.exempt).map(m => `${m.name}(${m.weeklyContrib.toLocaleString()})`);
+        const active = state.members.filter(m => !m.exempt);
+        const rate = active.length ? Math.round((active.filter(m => m.supportedToday).length / active.length) * 100) : 0;
+        const text = `[${state.settings.guildName}] 주간 기여도 정산 리포트 🏆\n\n${top3 || '기록 없음'}\n\n• 군단 평균 기여도: ${avg.toLocaleString()}점 (주간컷 ${state.settings.weeklyCut.toLocaleString()}점)\n• 오늘 지원 완료율: ${rate}%\n• 주간컷 미달 (${under.length}명): ${under.length ? under.join(', ') : '없음'}\n\n이번 주도 모두 고생 많으셨습니다!`;
+        openCopyModal('🏆 주간 정산 리포트', text);
+      });
+
+      $('btnDoCopy').addEventListener('click', () => copyToClipboard($('copyPreviewText').value));
+
+      // ==================== 설정 모달 ====================
+      $('btnOpenSettings').addEventListener('click', () => {
+        $('setGuildName').value = state.settings.guildName;
+        $('setWeeklyCut').value = state.settings.weeklyCut;
+        openModal('modalSettings');
+      });
+
+      document.querySelectorAll('[data-cut-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          $('setWeeklyCut').value = btn.getAttribute('data-cut-preset');
+        });
+      });
+
+      $('btnSaveSettings').addEventListener('click', () => {
+        state.settings.guildName = $('setGuildName').value.trim() || '천하통일 군단';
+        state.settings.weeklyCut = Math.max(0, parseInt($('setWeeklyCut').value, 10) || 2466);
+        saveState();
+        closeModal('modalSettings');
+        renderAll();
+        showToast('⚙️ 군단 규칙이 저장되었습니다.', 'success');
+      });
+
+      $('btnResetSample').addEventListener('click', () => {
+        openConfirm('샘플 데이터 초기화', '현재 군단원 데이터를 지우고 12명의 한국어 샘플 데이터로 초기화할까요?', () => {
+          state = createDefaultState();
+          saveState();
+          closeModal('modalSettings');
+          renderAll();
+          showToast('🔄 샘플 군단원 12명으로 초기화되었습니다.', 'info');
+        });
+      });
+
+      // ==================== 인게임 스샷 다중 업로드 AI OCR (Gemini API) ====================
+      function openOcrModal() {
+        ocrFiles = [];
+        ocrRows = [];
+        $('ocrFileInput').value = '';
+        $('ocrFileList').innerHTML = '';
+        $('ocrResultSection').classList.add('hidden');
+        $('ocrLoading').classList.add('hidden');
+        $('btnOcrApply').disabled = true;
+        openModal('modalOcr');
+      }
+
+      $('btnOpenOcr').addEventListener('click', openOcrModal);
+
+      const dropZone = $('ocrDropZone');
+      dropZone.addEventListener('click', () => $('ocrFileInput').click());
+      dropZone.addEventListener('dragover', e => {
+        e.preventDefault();
+        dropZone.classList.add('border-indigo-400', 'bg-indigo-950/30');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-indigo-400', 'bg-indigo-950/30');
+      });
+      dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('border-indigo-400', 'bg-indigo-950/30');
+        handleOcrFiles(e.dataTransfer.files);
+      });
+      $('ocrFileInput').addEventListener('change', e => handleOcrFiles(e.target.files));
+
+      function handleOcrFiles(fileList) {
+        const arr = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+        if (!arr.length) return;
+        ocrFiles = arr;
+        $('ocrFileList').innerHTML = ocrFiles.map(f =>
+          `<span class="rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-200">🖼️ ${escapeHtml(f.name)}</span>`
+        ).join('');
+      }
+
+      function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const res = String(reader.result || '');
+            resolve({ mimeType: file.type || 'image/png', data: res.split(',')[1] || '' });
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function callGeminiVisionWithBackoff(parts) {
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  nickname: { type: 'STRING' },
+                  weeklyContribution: { type: 'INTEGER' },
+                  inactiveDays: { type: 'INTEGER' },
+                },
+                required: ['nickname', 'weeklyContribution', 'inactiveDays'],
+              },
+            },
+          },
+        };
+
+        const delays = [1000, 2000, 4000, 8000, 16000];
+        for (let attempt = 0; attempt <= delays.length; attempt++) {
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) {
+            const json = await res.json();
+            const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+            return text ? JSON.parse(text) : [];
+          }
+          if (attempt < delays.length && (res.status === 429 || res.status >= 500)) {
+            await new Promise(r => setTimeout(r, delays[attempt]));
+            continue;
+          }
+          throw new Error(`API 오류 (${res.status})`);
+        }
+        return [];
+      }
+
+      function buildOcrDiffRows(extractedList) {
+        // 중복 닉네임 병합
+        const dedupMap = new Map();
+        for (const item of extractedList) {
+          const nick = String(item.nickname || '').trim();
+          if (!nick) continue;
+          dedupMap.set(nick, {
+            nickname: nick,
+            weeklyContribution: Math.max(0, parseInt(item.weeklyContribution, 10) || 0),
+            inactiveDays: Math.max(0, parseInt(item.inactiveDays, 10) || 0),
+          });
+        }
+
+        ocrRows = Array.from(dedupMap.values()).map(item => {
+          const existing = state.members.find(m => m.name === item.nickname);
+          const prevContrib = existing ? (existing.prevContrib || 0) : 0;
+          const delta = item.weeklyContribution - prevContrib;
+          return {
+            memberId: existing ? existing.id : null,
+            isNew: !existing,
+            nickname: item.nickname,
+            prevContrib,
+            newContrib: item.weeklyContribution,
+            delta,
+            inactiveDays: item.inactiveDays,
+            markDone: delta >= OCR_DONE_DELTA,
+            apply: true,
+          };
+        });
+        renderOcrResults();
+      }
+
+      $('btnOcrRun').addEventListener('click', async () => {
+        if (!ocrFiles.length) {
+          showToast('먼저 스샷 이미지를 업로드하거나 [가상 스샷 시뮬레이션]을 눌러보세요.', 'warning');
+          return;
+        }
+        $('ocrLoading').classList.remove('hidden');
+        $('ocrResultSection').classList.add('hidden');
+        $('btnOcrRun').disabled = true;
+
+        try {
+          const imageParts = [];
+          for (const f of ocrFiles) {
+            const b64 = await fileToBase64(f);
+            imageParts.push({ inlineData: { mimeType: b64.mimeType, data: b64.data } });
+          }
+          const prompt = `삼국지GO! 모바일 게임의 군단원 목록 스크린샷들입니다.
+각 군단원의 닉네임(nickname), 주간 기여도 숫자(weeklyContribution), 미접속 일수(inactiveDays, '접속중'/'방금'/'N시간 전'은 0, 'N일 전'은 N)를 모두 추출하여 JSON 배열로 반환해 주세요.`;
+
+          const extracted = await callGeminiVisionWithBackoff([{ text: prompt }, ...imageParts]);
+          buildOcrDiffRows(extracted);
+          showToast(`✨ AI가 ${ocrRows.length}명의 군단원 데이터를 추출했습니다.`, 'success');
+        } catch (err) {
+          showToast('AI 분석 중 오류가 발생했습니다. 스샷을 다시 확인하거나 시뮬레이션을 이용해 주세요.', 'error');
+        } finally {
+          $('ocrLoading').classList.add('hidden');
+          $('btnOcrRun').disabled = false;
+        }
+      });
+
+      // 가상 스샷 시뮬레이션 (스샷 없이 즉시 체험)
+      $('btnOcrSimulate').addEventListener('click', () => {
+        const simulated = state.members.slice(0, 6).map((m, idx) => {
+          const add = idx === 1 ? 0 : idx === 4 ? 411 : 1611;
+          return {
+            nickname: m.name,
+            weeklyContribution: (m.prevContrib || 0) + add,
+            inactiveDays: add === 0 ? Math.max(1, m.inactiveDays) : 0,
+          };
+        });
+        simulated.push({ nickname: '신규장수허저', weeklyContribution: 1611, inactiveDays: 0 });
+        buildOcrDiffRows(simulated);
+        showToast('🧪 가상 스샷 시뮬레이션 완료! 결과를 확인 후 [일괄 반영]을 눌러보세요.', 'info');
+      });
+
+      function renderOcrResults() {
+        $('ocrResultSection').classList.remove('hidden');
+        $('btnOcrApply').disabled = ocrRows.length === 0;
+
+        const matched = ocrRows.filter(r => !r.isNew).length;
+        const added = ocrRows.filter(r => r.isNew).length;
+        const done = ocrRows.filter(r => r.markDone).length;
+        $('ocrResultSummary').textContent = `매칭 ${matched}명 · 신규 ${added}명 · 자동 완료 ${done}명`;
+
+        $('ocrResultBody').innerHTML = ocrRows.map((r, idx) => `
+          <tr class="${r.apply ? '' : 'opacity-40'}">
+            <td class="px-3 py-2">
+              <span class="rounded px-1.5 py-0.5 text-[10px] font-bold mr-1 ${r.isNew ? 'bg-indigo-500/20 text-indigo-300' : 'bg-slate-800 text-slate-300'}">${r.isNew ? '신규' : '매칭'}</span>
+              <span class="font-bold text-white">${escapeHtml(r.nickname)}</span>
+            </td>
+            <td class="px-2 py-2 text-right font-mono text-slate-400">${r.prevContrib.toLocaleString()}</td>
+            <td class="px-2 py-2 text-right">
+              <input type="number" min="0" data-ocr-edit="${idx}" value="${r.newContrib}" class="w-20 rounded border border-slate-700 bg-navy-900 px-1.5 py-1 text-right font-mono text-xs text-gold-300" />
+            </td>
+            <td class="px-2 py-2 text-right font-mono font-bold ${r.delta >= OCR_DONE_DELTA ? 'text-emerald-400' : 'text-rose-400'}">${r.delta >= 0 ? '+' : ''}${r.delta.toLocaleString()}</td>
+            <td class="px-2 py-2 text-center">
+              <button type="button" data-ocr-done="${idx}" class="rounded-lg px-2.5 py-1 text-[11px] font-bold ${r.markDone ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">${r.markDone ? '✓ 완료' : '✕ 미완료'}</button>
+            </td>
+            <td class="px-2 py-2 text-center text-slate-300">${r.inactiveDays === 0 ? '오늘' : `${r.inactiveDays}일 전`}</td>
+            <td class="px-3 py-2 text-center">
+              <input type="checkbox" data-ocr-apply="${idx}" ${r.apply ? 'checked' : ''} class="h-4 w-4 accent-emerald-500" />
+            </td>
+          </tr>
+        `).join('');
+
+        $('ocrResultCards').innerHTML = ocrRows.map((r, idx) => `
+          <div class="rounded-xl border border-slate-800 bg-navy-950 p-3 space-y-2 ${r.apply ? '' : 'opacity-40'}">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${r.isNew ? 'bg-indigo-500/20 text-indigo-300' : 'bg-slate-800 text-slate-300'}">${r.isNew ? '신규' : '매칭'}</span>
+                <span class="font-bold text-sm text-white">${escapeHtml(r.nickname)}</span>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+                <input type="checkbox" data-ocr-apply="${idx}" ${r.apply ? 'checked' : ''} class="h-4 w-4 accent-emerald-500" /> 반영
+              </label>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <div class="text-slate-400">
+                어제 ${r.prevContrib.toLocaleString()} →
+                <input type="number" min="0" data-ocr-edit="${idx}" value="${r.newContrib}" class="w-20 rounded border border-slate-700 bg-navy-900 px-1.5 py-1 text-right font-mono font-bold text-gold-300" />
+              </div>
+              <span class="font-mono font-bold ${r.delta >= OCR_DONE_DELTA ? 'text-emerald-400' : 'text-rose-400'}">${r.delta >= 0 ? '+' : ''}${r.delta.toLocaleString()}</span>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[11px] text-slate-400">미접속: ${r.inactiveDays === 0 ? '오늘 접속' : `${r.inactiveDays}일 전`}</span>
+              <button type="button" data-ocr-done="${idx}" class="rounded-lg px-3 py-1 text-xs font-bold ${r.markDone ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">${r.markDone ? '✓ 완료 판정' : '✕ 미완료 판정'}</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      ['ocrResultBody', 'ocrResultCards'].forEach(id => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener('change', e => {
+          const editEl = e.target.closest('[data-ocr-edit]');
+          if (editEl) {
+            const idx = Number(editEl.getAttribute('data-ocr-edit'));
+            const row = ocrRows[idx];
+            if (!row) return;
+            row.newContrib = Math.max(0, parseInt(editEl.value, 10) || 0);
+            row.delta = row.newContrib - row.prevContrib;
+            row.markDone = row.delta >= OCR_DONE_DELTA;
+            renderOcrResults();
+            return;
+          }
+          const applyEl = e.target.closest('[data-ocr-apply]');
+          if (applyEl) {
+            const idx = Number(applyEl.getAttribute('data-ocr-apply'));
+            if (ocrRows[idx]) {
+              ocrRows[idx].apply = applyEl.checked;
+              renderOcrResults();
+            }
+          }
+        });
+        el.addEventListener('click', e => {
+          const doneEl = e.target.closest('[data-ocr-done]');
+          if (!doneEl) return;
+          const idx = Number(doneEl.getAttribute('data-ocr-done'));
+          if (ocrRows[idx]) {
+            ocrRows[idx].markDone = !ocrRows[idx].markDone;
+            renderOcrResults();
+          }
+        });
+      });
+
+      $('btnOcrApply').addEventListener('click', () => {
+        let updated = 0;
+        let created = 0;
+        for (const r of ocrRows) {
+          if (!r.apply) continue;
+          if (r.memberId) {
+            const m = state.members.find(x => x.id === r.memberId);
+            if (m) {
+              m.weeklyContrib = r.newContrib;
+              m.inactiveDays = r.inactiveDays;
+              if (!m.exempt) m.supportedToday = r.markDone;
+              updated++;
+            }
+          } else if (state.members.length < MAX_MEMBERS) {
+            state.members.push({
+              id: 'm_' + Date.now() + '_' + created + '_' + Math.random().toString(36).slice(2, 5),
+              name: r.nickname,
+              role: '군단원',
+              weeklyContrib: r.newContrib,
+              prevContrib: 0,
+              supportedToday: r.markDone,
+              warnings: 0,
+              inactiveDays: r.inactiveDays,
+              exempt: false,
+              memo: 'OCR 자동 등록',
+            });
+            created++;
+          }
+        }
+        saveState();
+        closeModal('modalOcr');
+        renderAll();
+        showToast(`✅ OCR 결과 반영 완료! (업데이트 ${updated}명 · 신규 ${created}명)`, 'success');
+      });
+
+      // ==================== 초기 실행 ====================
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+      renderAll();
+    });
+  </script>
+</body>
+</html>
