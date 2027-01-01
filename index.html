@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:," />
   <title>삼국지GO! 군단 관리 대시보드</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -529,6 +530,15 @@
       </div>
 
       <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <!-- Gemini API 키 입력 (기기 로컬에만 저장, GitHub 미노출) -->
+        <div class="rounded-xl border border-slate-700 bg-navy-950/80 p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="ocrApiKeyInput" class="text-[11px] font-bold text-gold-300">🔑 Gemini API 키 (현재 기기에만 안전하게 저장)</label>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold text-indigo-300 underline hover:text-indigo-200">무료 키 발급 →</a>
+          </div>
+          <input id="ocrApiKeyInput" type="password" autocomplete="off" placeholder="AIza... 로 시작하는 API 키 입력 (1회 입력 시 자동 저장)" class="w-full rounded-lg border border-slate-700 bg-navy-900 px-2.5 py-1.5 font-mono text-xs text-white placeholder-slate-500 focus:border-gold-500 focus:outline-none" />
+        </div>
+
         <!-- 업로드 드롭존 -->
         <div id="ocrDropZone" class="rounded-2xl border-2 border-dashed border-indigo-500/40 bg-navy-950/70 p-5 text-center transition hover:border-indigo-400 cursor-pointer">
           <input id="ocrFileInput" type="file" accept="image/*" multiple class="hidden" />
@@ -651,7 +661,6 @@
           </div>
           <p class="text-[10px] text-slate-400 leading-relaxed">
             PC·모바일·부군단장이 같은 군단 코드나 <b>[🔗 동기화]</b> 링크로 접속하면 새로고침 없이 즉시 연동됩니다.
-            <br />※ GitHub/Vercel 외부 배포 시 HTML 파일 내 <code>EXTERNAL_FIREBASE_CONFIG</code>에 본인 Firebase 프로젝트 키를 입력하세요.
           </p>
         </div>
 
@@ -720,7 +729,7 @@
     </div>
   </div>
 
-  <!-- ==================== 모달 6: 커스텀 확인 다이얼로그 (confirm 대체) ==================== -->
+  <!-- ==================== 모달 6: 커스텀 확인 다이얼로그 ==================== -->
   <div id="modalConfirm" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
     <div class="w-full max-w-sm rounded-2xl border border-slate-700 bg-navy-900 p-5 shadow-2xl space-y-4">
       <h3 id="confirmTitle" class="text-sm font-bold text-white">확인</h3>
@@ -807,25 +816,23 @@
 
     // =========================================================================
     // [외부(GitHub / Vercel) 배포 시 본인 Firebase 프로젝트 설정 영역]
-    // Canvas 실행 환경에서는 자동으로 __firebase_config가 주입됩니다.
-    // 외부 호스팅 시 아래 null을 본인 Firebase 웹 앱 설정 객체로 교체하세요.
     // =========================================================================
-   const EXTERNAL_FIREBASE_CONFIG = {
-    apiKey: "AIzaSyBnB3pjvT48UQXu1EWBkIgyEu6dZ01gxS8",
-    authDomain: "tkranker-667d1.firebaseapp.com",
-    projectId: "tkranker-667d1",
-    storageBucket: "tkranker-667d1.firebasestorage.app",
-    messagingSenderId: "1053785842387",
-    appId: "1:1053785842387:web:f970afcaa52ad86843ea26",
-    measurementId: "G-DPGENCYKPE"
-   };
+    const EXTERNAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBnB3pjvT48UQXu1EWBkIgyEu6dZ01gxS8",
+      authDomain: "tkranker-667d1.firebaseapp.com",
+      projectId: "tkranker-667d1",
+      storageBucket: "tkranker-667d1.firebasestorage.app",
+      messagingSenderId: "1053785842387",
+      appId: "1:1053785842387:web:f970afcaa52ad86843ea26",
+      measurementId: "G-DPGENCYKPE"
+    };
 
-    
     const initApp = async () => {
       // ==================== 상수 & 초기 샘플 데이터 ====================
       const MAX_MEMBERS = 30;
       const DAILY_KICK_LIMIT = 3;
       const OCR_DONE_DELTA = 60; // 60점 이상 증가 시 오늘 완료 자동 판정
+      const OCR_API_KEY_STORAGE = 'gemini_ocr_api_key';
 
       const SAMPLE_MEMBERS = [
         { id: 'm1',  name: '대황리브', role: '군단장',   weeklyContrib: 8055, prevContrib: 6444, supportedToday: true,  warnings: 0, inactiveDays: 0, exempt: false, memo: '풀기부 유지' },
@@ -850,8 +857,8 @@
       function createDefaultState() {
         return {
           settings: {
-            guildName: '천하통일 군단',
-            weeklyCut: 2466,
+            guildName: '랭커 군단',
+            weeklyCut: 5000,
             adminPin: '',
           },
           kicksToday: 0,
@@ -952,6 +959,7 @@
           const now = new Date();
           updateSyncBadge(true, `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
         } catch (err) {
+          console.error('Firestore save error:', err);
           showToast('실시간 저장 중 오류가 발생했습니다.', 'error');
         }
       }
@@ -979,8 +987,8 @@
               const data = snap.data();
               state = {
                 settings: {
-                  guildName: data.settings?.guildName || '천하통일 군단',
-                  weeklyCut: Number(data.settings?.weeklyCut ?? 2466),
+                  guildName: data.settings?.guildName || '랭커 군단',
+                  weeklyCut: Number(data.settings?.weeklyCut ?? 5000),
                   adminPin: data.settings?.adminPin || '',
                 },
                 kicksToday: data.lastKickDate === getTodayKey() ? (data.kicksToday || 0) : 0,
@@ -1066,7 +1074,7 @@
           el.style.opacity = '0';
           el.style.transition = 'opacity 0.25s';
           setTimeout(() => el.remove(), 260);
-        }, 2600);
+        }, 3200);
       }
 
       function openModal(id) {
@@ -1121,7 +1129,6 @@
 
         let diffMs = deadline - now;
         if (diffMs <= 0) {
-          // 22시 이후 -> 내일 22시까지 표시하되 마감됨 안내
           labelEl.textContent = '22:00 마감 완료 (내일까지)';
           dotEl.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
           deadline.setDate(deadline.getDate() + 1);
@@ -1143,11 +1150,9 @@
       function renderAll() {
         const { members, settings } = state;
 
-        // 헤더 정보
         $('headerGuildName').textContent = settings.guildName || '삼국지GO! 군단';
         $('headerRuleSummary').textContent = `22:00 마감 · 경고 2회 강퇴 · 주간컷 ${Number(settings.weeklyCut || 0).toLocaleString()}점`;
 
-        // KPI 계산
         const total = members.length;
         const exemptList = members.filter(m => m.exempt);
         const activeList = members.filter(m => !m.exempt);
@@ -1171,14 +1176,12 @@
         $('kpiKicksLeft').className = `text-2xl font-extrabold ${kicksLeft === 0 ? 'text-rose-400' : 'text-white'}`;
         $('kpiInactive3').textContent = `3일+ 미접 면제 ${inactive3Count}명`;
 
-        // 모바일 하단 배지
         const mBadge = $('mNavUncompletedBadge');
         if (mBadge) {
           mBadge.textContent = uncompletedCount;
           mBadge.classList.toggle('hidden', uncompletedCount === 0);
         }
 
-        // 필터 필
         const filters = [
           { key: 'all',         label: '전체',       count: total },
           { key: 'uncompleted', label: '오늘 미완료', count: uncompletedCount },
@@ -1196,7 +1199,6 @@
           }">${f.label} <span class="ml-0.5 opacity-80">${f.count}</span></button>`;
         }).join('');
 
-        // 빠른 미완료 토글 칩 바 (휴가자 제외)
         $('quickToggleChips').innerHTML = activeList.map(m => `
           <button type="button" data-quick-toggle="${m.id}" class="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-semibold transition ${
             m.supportedToday
@@ -1207,7 +1209,6 @@
           </button>
         `).join('') || '<span class="text-slate-500">대상 군단원이 없습니다.</span>';
 
-        // 필터링 & 정렬
         const query = ($('searchInput').value || '').trim().toLowerCase();
         const sortBy = $('sortSelect').value || 'status';
 
@@ -1226,7 +1227,6 @@
           if (sortBy === 'contribAsc') return a.weeklyContrib - b.weeklyContrib;
           if (sortBy === 'deltaDesc') return (b.weeklyContrib - b.prevContrib) - (a.weeklyContrib - a.prevContrib);
           if (sortBy === 'inactiveDesc') return b.inactiveDays - a.inactiveDays;
-          // 기본: 미완료(휴가제외) -> 경고 높은순 -> 기여도 낮은순
           const aScore = (a.exempt ? -10 : (!a.supportedToday ? 20 : 0)) + a.warnings * 10;
           const bScore = (b.exempt ? -10 : (!b.supportedToday ? 20 : 0)) + b.warnings * 10;
           if (bScore !== aScore) return bScore - aScore;
@@ -1518,7 +1518,6 @@
       });
 
       // ==================== 핵심 운영 액션 ====================
-      // 1) 전원 완료 처리
       $('btnMarkAllDone').addEventListener('click', () => {
         if (!checkAdminAllowed()) return;
         let count = 0;
@@ -1533,7 +1532,6 @@
         showToast(count > 0 ? `⚡ 휴가자 제외 ${count}명을 오늘 완료 처리했습니다. 이제 안 한 사람만 칩에서 누르세요!` : '이미 전원 완료 상태입니다.', 'success');
       });
 
-      // 2) 오늘 마감 (스냅샷 저장)
       $('btnSnapshot').addEventListener('click', () => {
         if (!checkAdminAllowed()) return;
         openConfirm(
@@ -1551,7 +1549,6 @@
         );
       });
 
-      // 3) 22시 미완료 일괄 경고 +1
       $('btnBatchWarn').addEventListener('click', () => {
         if (!checkAdminAllowed()) return;
         const targets = state.members.filter(m => !m.supportedToday && !m.exempt);
@@ -1571,7 +1568,6 @@
         );
       });
 
-      // 4) 주간 정산 & 초기화
       $('btnWeeklyReset').addEventListener('click', () => {
         if (!checkAdminAllowed()) return;
         openConfirm(
@@ -1835,8 +1831,8 @@
 
       $('btnSaveSettings').addEventListener('click', () => {
         if (!checkAdminAllowed()) return;
-        state.settings.guildName = $('setGuildName').value.trim() || '천하통일 군단';
-        state.settings.weeklyCut = Math.max(0, parseInt($('setWeeklyCut').value, 10) || 2466);
+        state.settings.guildName = $('setGuildName').value.trim() || '랭커 군단';
+        state.settings.weeklyCut = Math.max(0, parseInt($('setWeeklyCut').value, 10) || 5000);
         state.settings.adminPin = $('setAdminPin').value.trim();
         isAdminUnlocked = true;
         saveState();
@@ -1867,7 +1863,16 @@
         $('ocrResultSection').classList.add('hidden');
         $('ocrLoading').classList.add('hidden');
         $('btnOcrApply').disabled = true;
+        if ($('ocrApiKeyInput')) {
+          $('ocrApiKeyInput').value = localStorage.getItem(OCR_API_KEY_STORAGE) || '';
+        }
         openModal('modalOcr');
+      }
+
+      if ($('ocrApiKeyInput')) {
+        $('ocrApiKeyInput').addEventListener('input', e => {
+          localStorage.setItem(OCR_API_KEY_STORAGE, e.target.value.trim());
+        });
       }
 
       $('btnOpenOcr').addEventListener('click', openOcrModal);
@@ -1897,21 +1902,36 @@
         ).join('');
       }
 
+      // 모바일 대용량 PNG 자동 경량화(최대 가로 1280px, JPEG 82%)
       function fileToBase64(file) {
         return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const res = String(reader.result || '');
-            resolve({ mimeType: file.type || 'image/png', data: res.split(',')[1] || '' });
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            const maxW = 1280;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            resolve({ mimeType: 'image/jpeg', data: dataUrl.split(',')[1] || '' });
           };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
+          img.onerror = err => {
+            URL.revokeObjectURL(url);
+            reject(err);
+          };
+          img.src = url;
         });
       }
 
       async function callGeminiVisionWithBackoff(parts) {
-        const apiKey = "";
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const apiKey = ($('ocrApiKeyInput')?.value || localStorage.getItem(OCR_API_KEY_STORAGE) || '').trim();
+        if (!apiKey) {
+          throw new Error('Gemini API 키를 먼저 입력해 주세요. (위 무료 키 발급 링크 참고)');
+        }
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
         const payload = {
           contents: [{ role: 'user', parts }],
           generationConfig: {
@@ -1931,7 +1951,7 @@
           },
         };
 
-        const delays = [1000, 2000, 4000, 8000, 16000];
+        const delays = [1000, 2000, 4000];
         for (let attempt = 0; attempt <= delays.length; attempt++) {
           const res = await fetch(apiUrl, {
             method: 'POST',
@@ -1943,25 +1963,28 @@
             const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
             return text ? JSON.parse(text) : [];
           }
+          const errBody = await res.json().catch(() => ({}));
+          const errMsg = errBody?.error?.message || `HTTP ${res.status}`;
           if (attempt < delays.length && (res.status === 429 || res.status >= 500)) {
             await new Promise(r => setTimeout(r, delays[attempt]));
             continue;
           }
-          throw new Error(`API 오류 (${res.status})`);
+          throw new Error(errMsg);
         }
         return [];
       }
 
       function buildOcrDiffRows(extractedList) {
-        // 중복 닉네임 병합
         const dedupMap = new Map();
         for (const item of extractedList) {
           const nick = String(item.nickname || '').trim();
           if (!nick) continue;
+          const cleanContrib = parseInt(String(item.weeklyContribution ?? '0').replace(/[^\d]/g, ''), 10) || 0;
+          const cleanInactive = Math.max(0, parseInt(item.inactiveDays, 10) || 0);
           dedupMap.set(nick, {
             nickname: nick,
-            weeklyContribution: Math.max(0, parseInt(item.weeklyContribution, 10) || 0),
-            inactiveDays: Math.max(0, parseInt(item.inactiveDays, 10) || 0),
+            weeklyContribution: cleanContrib,
+            inactiveDays: cleanInactive,
           });
         }
 
@@ -1994,25 +2017,26 @@
         $('btnOcrRun').disabled = true;
 
         try {
+          $('ocrLoadingText').textContent = `이미지 ${ocrFiles.length}장 최적화 및 Gemini AI 분석 중...`;
           const imageParts = [];
           for (const f of ocrFiles) {
             const b64 = await fileToBase64(f);
             imageParts.push({ inlineData: { mimeType: b64.mimeType, data: b64.data } });
           }
-          const prompt = `삼국지GO! 모바일 게임의 군단원 목록 스크린샷들입니다. 각 군단원의 닉네임(nickname), 주간 기여도 숫자(weeklyContribution), 미접속 일수(inactiveDays, '접속중'/'방금'/'N시간 전'은 0, 'N일 전'은 N)를 모두 추출하여 JSON 배열로 반환해 주세요.`;
+          const prompt = `삼국지GO! 모바일 게임의 군단원 목록 스크린샷들입니다. 화면에 보이는 모든 군단원의 닉네임(nickname), 주간 기여도 숫자(weeklyContribution, 쉼표 제거한 정수), 미접속 일수(inactiveDays, '접속중'/'방금'/'N분 전'/'N시간 전'은 0, 'N일 전'은 N)를 추출해 JSON 배열로 반환하세요. 잘린 행은 제외하고 여러 장에 중복 등장한 군단원은 하나만 포함하세요.`;
 
           const extracted = await callGeminiVisionWithBackoff([{ text: prompt }, ...imageParts]);
           buildOcrDiffRows(extracted);
           showToast(`✨ AI가 ${ocrRows.length}명의 군단원 데이터를 추출했습니다.`, 'success');
         } catch (err) {
-          showToast('AI 분석 중 오류가 발생했습니다. 스샷을 다시 확인하거나 시뮬레이션을 이용해 주세요.', 'error');
+          console.error('OCR Error:', err);
+          showToast(`AI 분석 오류: ${err.message}`, 'error');
         } finally {
           $('ocrLoading').classList.add('hidden');
           $('btnOcrRun').disabled = false;
         }
       });
 
-      // 가상 스샷 시뮬레이션 (스샷 없이 즉시 체험)
       $('btnOcrSimulate').addEventListener('click', () => {
         const simulated = state.members.slice(0, 6).map((m, idx) => {
           const add = idx === 1 ? 0 : idx === 4 ? 411 : 1611;
