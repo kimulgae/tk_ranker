@@ -1931,7 +1931,7 @@
         if (!apiKey) {
           throw new Error('Gemini API 키를 먼저 입력해 주세요. (위 무료 키 발급 링크 참고)');
         }
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
         const payload = {
           contents: [{ role: 'user', parts }],
           generationConfig: {
