@@ -801,8 +801,9 @@
   <div id="toastContainer" class="fixed bottom-20 left-4 right-4 md:left-auto md:right-5 md:bottom-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
 
   <script type="module">
-   import { initializeApp } from "firebase/app";
-   import { getAnalytics } from "firebase/analytics";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
     // [외부(GitHub / Vercel) 배포 시 본인 Firebase 프로젝트 설정 영역]
